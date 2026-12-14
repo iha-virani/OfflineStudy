@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineStudy — Zero-Internet Study Suite</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0081B4" />
+  <style>
+    :root {
+      --primary: #0081B4;
+      --primary-dark: #00668f;
+      --pink-light: #FAD3E7;
+      --pink-mid: #EFA3C8;
+      --pink-soft: #F4D9E7;
+      --bg: #fdf6fa;
+      --surface: #ffffff;
+      --text-main: #0f2936;
+      --text-muted: #4b6472;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+    }
+
+    .navbar {
+      background: var(--surface);
+      border-bottom: 2px solid var(--pink-soft);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+    }
+
+    .telemetry-pills {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-online { background: var(--pink-light); color: var(--primary); }
+    .pill-offline { background: var(--pink-mid); color: #ffffff; }
+    .pill-storage { background: var(--pink-soft); color: var(--text-main); }
+
+    .dot {
+      height: 8px;
+      width: 8px;
+      border-radius: 50%;
+    }
+    .dot-online { background: var(--primary); }
+    .dot-offline { background: #ffffff; }
+
+    .container {
+      max-width: 820px;
+      margin: 24px auto;
+      padding: 0 20px 60px 20px;
+    }
+
+    .pomodoro-bar {
+      background: linear-gradient(135deg, var(--pink-light) 0%, var(--pink-soft) 100%);
+      border: 2px solid var(--pink-mid);
+      border-radius: 16px;
+      padding: 16px 22px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .pomo-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .pomo-time {
+      font-size: 2.1rem;
+      font-weight: 800;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    .pomo-modes {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pomo-mode-btn {
+      background: var(--surface);
+      border: 1px solid var(--pink-mid);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pomo-mode-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .pomo-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .tab-btn.active {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .stage-wrapper {
+      perspective: 1200px;
+      margin-bottom: 16px;
+    }
+
+    .stage-card {
+      width: 100%;
+      height: 300px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+      cursor: pointer;
+    }
+
+    .stage-card.is-flipped {
+      transform: rotateX(180deg);
+    }
+
+    .stage-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 129, 180, 0.07);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 32px;
+      text-align: center;
+    }
+
+    .stage-back {
+      transform: rotateX(180deg);
+      background: var(--pink-soft);
+      border-color: var(--pink-mid);
+    }
+
+    .face-tag {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+    }
+
+    .stage-text {
+      font-size: 1.4rem;
+      font-weight: 600;
+      line-height: 1.45;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .stage-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      padding: 12px 20px;
+      border-radius: 12px;
+      border: 2px solid var(--pink-soft);
+      margin-bottom: 32px;
+    }
+
+    .nav-btn {
+      background: var(--pink-light);
+      border: 1px solid var(--pink-mid);
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+    .nav-btn:hover {
+      background: var(--pink-mid);
+      color: #ffffff;
+    }
+
+    .progress-text {
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 0.95rem;
+    }
+
+    .quiz-card {
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+
+    .quiz-prompt {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 12px 0 24px 0;
+      line-height: 1.45;
+    }
+
+    .quiz-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .quiz-grid { grid-template-columns: 1fr; }
+    }
+
+    .quiz-opt {
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--pink-light);
+    }
+
+    .quiz-opt.correct {
+      background: var(--success-bg);
+      border-color: #16a34a;
+      color: var(--success-text);
+    }
+
+    .quiz-opt.wrong {
+      background: var(--danger-bg);
+      border-color: #dc2626;
+      color: var(--danger-text);
+    }
+
+    .creator-box {
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 28px;
+    }
+
+    .creator-box h3 {
+      margin: 0 0 8px 0;
+      font-size: 1.1rem;
+      color: var(--primary);
+    }
+
+    .creator-box p {
+      margin: 0 0 14px 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    textarea {
+      width: 100%;
+      height: 115px;
+      padding: 12px;
+      border: 2px solid var(--pink-soft);
+      border-radius: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #ffffff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    .btn-outline {
+      background: var(--pink-light);
+      color: var(--text-main);
+      border: 1px solid var(--pink-mid);
+    }
+    .btn-outline:hover {
+      background: var(--pink-mid);
+      color: #ffffff;
+    }
+
+    .terms-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      color: var(--primary);
+    }
+
+    .term-row {
+      background: var(--surface);
+      border: 2px solid var(--pink-soft);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1.4fr auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    @media (max-width: 600px) {
+      .term-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+
+    .term-front {
+      font-weight: 700;
+      color: var(--text-main);
+      border-right: 2px solid var(--pink-soft);
+      padding-right: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .term-front { border-right: none; border-bottom: 2px solid var(--pink-soft); padding-bottom: 6px; }
+    }
+
+    .term-back {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .delete-btn {
+      background: var(--pink-light);
+      color: var(--text-main);
+      border: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .delete-btn:hover {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="brand">OfflineStudy</div>
+    <div class="telemetry-pills">
+      <div id="networkPill" class="pill pill-online">
+        <span id="networkDot" class="dot dot-online"></span>
+        <span id="networkLabel">ONLINE</span>
+      </div>
+      <div id="storagePill" class="pill pill-storage">0.00 KB</div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="pomodoro-bar">
+      <div class="pomo-left">
+        <div id="pomoDisplay" class="pomo-time">25:00</div>
+        <div class="pomo-modes">
+          <button id="modeFocusBtn" class="pomo-mode-btn active" onclick="setPomodoroMode('focus')">Focus (25m)</button>
+          <button id="modeBreakBtn" class="pomo-mode-btn" onclick="setPomodoroMode('break')">Break (5m)</button>
+        </div>
+      </div>
+      <div class="pomo-controls">
+        <button id="pomoStartBtn" class="btn btn-primary" onclick="togglePomodoro()">Start</button>
+        <button class="btn btn-outline" onclick="resetPomodoro()">Reset</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabFlashcards" class="tab-btn active" onclick="switchView('flashcards')">Flashcards</button>
+      <button id="tabQuiz" class="tab-btn" onclick="switchView('quiz')">Quiz Cards</button>
+      <button id="tabCreate" class="tab-btn" onclick="switchView('create')">Add / Import</button>
+    </div>
+
+    <div id="viewFlashcards">
+      <div id="emptyDeckBanner" class="creator-box hidden" style="text-align: center;">
+        <h3>Your study set is empty</h3>
+        <p>Add notes or load a sample digital-divide deck to start studying offline.</p>
+        <button class="btn btn-primary" onclick="loadSampleDeck()">Load Sample Deck (5 Cards)</button>
+        <button class="btn btn-outline" onclick="switchView('create')">Paste My Own Notes</button>
+      </div>
+
+      <div id="stageArea">
+        <div class="stage-wrapper" onclick="flipStageCard()">
+          <div id="stageCard" class="stage-card">
+            <div class="stage-face stage-front">
+              <span class="face-tag">TERM / QUESTION (CLICK TO FLIP)</span>
+              <div id="stageFrontText" class="stage-text"></div>
+            </div>
+            <div class="stage-face stage-back">
+              <span class="face-tag">DEFINITION / ANSWER</span>
+              <div id="stageBackText" class="stage-text"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-controls">
+          <button class="nav-btn" onclick="prevCard()">Prev</button>
+          <span id="stageCounter" class="progress-text">1 / 1</span>
+          <button class="nav-btn" onclick="shuffleCards()">Shuffle</button>
+          <button class="nav-btn" onclick="nextCard()">Next</button>
+        </div>
+      </div>
+
+      <div id="termsListSection">
+        <div class="terms-header">
+          <strong id="termsCountLabel">Terms in this set (0)</strong>
+        </div>
+        <div id="termsList"></div>
+      </div>
+    </div>
+
+    <div id="viewQuiz" class="hidden">
+      <div id="quizBox" class="quiz-card"></div>
+    </div>
+
+    <div id="viewCreate" class="hidden">
+      <div class="creator-box">
+        <h3>Create Cards from Notes</h3>
+        <p>Use <code>Term - Definition</code> per line, or paste a paragraph to auto-generate fill-in-the-blank Cloze cards.</p>
+        <textarea id="notesInput" placeholder="Digital Divide - The gap between those with reliable broadband access and those without.&#10;Service Worker - Browser script that intercepts network requests to enable offline apps."></textarea>
+        
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="addCardsFromText()">Add to Set</button>
+          <button class="btn btn-outline" onclick="loadSampleDeck()">Load Sample Deck</button>
+          <label for="jsonImportInput" class="btn btn-outline" style="margin:0;">Import (.json)</label>
+          <input type="file" id="jsonImportInput" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'offlineStudy_v2_cards';
+    let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let currentIndex = 0;
+
+    let quizIndex = 0;
+    let quizScore = 0;
+
+    let pomoMode = 'focus';
+    let pomoSeconds = 25 * 60;
+    let pomoInterval = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    function updatePomodoroDisplay() {
+      const mins = Math.floor(pomoSeconds / 60).toString().padStart(2, '0');
+      const secs = (pomoSeconds % 60).toString().padStart(2, '0');
+      document.getElementById('pomoDisplay').textContent = `${mins}:${secs}`;
+    }
+
+    function setPomodoroMode(mode) {
+      clearInterval(pomoInterval);
+      pomoInterval = null;
+      document.getElementById('pomoStartBtn').textContent = 'Start';
+      pomoMode = mode;
+      pomoSeconds = mode === 'focus' ? 25 * 60 : 5 * 60;
+
+      document.getElementById('modeFocusBtn').classList.toggle('active', mode === 'focus');
+      document.getElementById('modeBreakBtn').classList.toggle('active', mode === 'break');
+      updatePomodoroDisplay();
+    }
+
+    function togglePomodoro() {
+      const btn = document.getElementById('pomoStartBtn');
+      if (pomoInterval) {
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        btn.textContent = 'Start';
+      } else {
+        btn.textContent = 'Pause';
+        pomoInterval = setInterval(() => {
+          if (pomoSeconds > 0) {
+            pomoSeconds--;
+            updatePomodoroDisplay();
+          } else {
+            clearInterval(pomoInterval);
+            pomoInterval = null;
+            btn.textContent = 'Start';
+            playOfflineChime();
+            alert(pomoMode === 'focus' ? 'Focus session complete! Take a 5-minute break.' : 'Break finished! Ready to study?');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetPomodoro() {
+      setPomodoroMode(pomoMode);
+    }
+
+    function playOfflineChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.8);
+      } catch (e) {}
+    }
+
+    function updateTelemetry() {
+      const pill = document.getElementById('networkPill');
+      const dot = document.getElementById('networkDot');
+      const label = document.getElementById('networkLabel');
+      const storage = document.getElementById('storagePill');
+
+      if (navigator.onLine) {
+        pill.className = 'pill pill-online';
+        dot.className = 'dot dot-online';
+        label.textContent = 'ONLINE';
+      } else {
+        pill.className = 'pill pill-offline';
+        dot.className = 'dot dot-offline';
+        label.textContent = 'OFFLINE (Cached)';
+      }
+
+      const bytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+      storage.textContent = `${(bytes / 1024).toFixed(2)} KB`;
+    }
+
+    window.addEventListener('online', updateTelemetry);
+    window.addEventListener('offline', updateTelemetry);
+
+    function switchView(view) {
+      document.getElementById('viewFlashcards').classList.add('hidden');
+      document.getElementById('viewQuiz').classList.add('hidden');
+      document.getElementById('viewCreate').classList.add('hidden');
+
+      document.getElementById('tabFlashcards').classList.remove('active');
+      document.getElementById('tabQuiz').classList.remove('active');
+      document.getElementById('tabCreate').classList.remove('active');
+
+      if (view === 'flashcards') {
+        document.getElementById('viewFlashcards').classList.remove('hidden');
+        document.getElementById('tabFlashcards').classList.add('active');
+        renderAll();
+      } else if (view === 'quiz') {
+        document.getElementById('viewQuiz').classList.remove('hidden');
+        document.getElementById('tabQuiz').classList.add('active');
+        startQuiz();
+      } else if (view === 'create') {
+        document.getElementById('viewCreate').classList.remove('hidden');
+        document.getElementById('tabCreate').classList.add('active');
+      }
+    }
+
+    function saveCards() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+      updateTelemetry();
+      renderAll();
+    }
+
+    function renderAll() {
+      const emptyBanner = document.getElementById('emptyDeckBanner');
+      const stageArea = document.getElementById('stageArea');
+      const termsListSection = document.getElementById('termsListSection');
+
+      if (cards.length === 0) {
+        emptyBanner.classList.remove('hidden');
+        stageArea.classList.add('hidden');
+        termsListSection.classList.add('hidden');
+        return;
+      }
+
+      emptyBanner.classList.add('hidden');
+      stageArea.classList.remove('hidden');
+      termsListSection.classList.remove('hidden');
+
+      if (currentIndex >= cards.length) currentIndex = cards.length - 1;
+      if (currentIndex < 0) currentIndex = 0;
+
+      document.getElementById('stageCard').classList.remove('is-flipped');
+      document.getElementById('stageFrontText').textContent = cards[currentIndex].front;
+      document.getElementById('stageBackText').textContent = cards[currentIndex].back;
+      document.getElementById('stageCounter').textContent = `${currentIndex + 1} / ${cards.length}`;
+
+      document.getElementById('termsCountLabel').textContent = `Terms in this set (${cards.length})`;
+      document.getElementById('termsList').innerHTML = cards.map((card, idx) => `
+        <div class="term-row">
+          <div class="term-front">${escapeHTML(card.front)}</div>
+          <div class="term-back">${escapeHTML(card.back)}</div>
+          <button class="delete-btn" title="Delete card" onclick="deleteCard(${idx})">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    function flipStageCard() {
+      document.getElementById('stageCard').classList.toggle('is-flipped');
+    }
+
+    function nextCard() {
+      if (cards.length === 0) return;
+      currentIndex = (currentIndex + 1) % cards.length;
+      renderAll();
+    }
+
+    function prevCard() {
+      if (cards.length === 0) return;
+      currentIndex = (currentIndex - 1 + cards.length) % cards.length;
+      renderAll();
+    }
+
+    function shuffleCards() {
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      currentIndex = 0;
+      saveCards();
+    }
+
+    function deleteCard(index) {
+      cards.splice(index, 1);
+      saveCards();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'TEXTAREA') return;
+      if (document.getElementById('viewFlashcards').classList.contains('hidden')) return;
+      if (e.code === 'Space') { e.preventDefault(); flipStageCard(); }
+      if (e.code === 'ArrowRight') nextCard();
+      if (e.code === 'ArrowLeft') prevCard();
+    });
+
+    function addCardsFromText() {
+      const input = document.getElementById('notesInput');
+      const lines = input.value.split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return alert('Paste some notes first!');
+
+      const added = [];
+      lines.forEach(line => {
+        const match = line.match(/^(.+?)\s*(?:-|–|—|:)\s+(.+)$/);
+        if (match && match[1].split(' ').length <= 7) {
+          added.push({ front: match[1].trim(), back: match[2].trim() });
+        } else {
+          const words = line.split(' ');
+          let target = words.findIndex((w, i) => i > 2 && (/\d+%?/.test(w) || w.length >= 8));
+          if (target === -1 && words.length > 3) target = Math.floor(words.length / 2);
+          if (target !== -1) {
+            const ans = words[target].replace(/[.,;!?()]/g, '');
+            const front = words.map((w, i) => i === target ? '________' : w).join(' ');
+            added.push({ front, back: ans });
+          }
+        }
+      });
+
+      cards = [...cards, ...added];
+      input.value = '';
+      saveCards();
+      switchView('flashcards');
+    }
+
+    function loadSampleDeck() {
+      const sample = [
+        { front: "Digital Divide", back: "The economic and educational gap between people with reliable home broadband and those without." },
+        { front: "Progressive Web App (PWA)", back: "A web application that uses Service Workers and caching to run offline like a native app." },
+        { front: "Service Worker (sw.js)", back: "A background browser script that intercepts network requests to serve cached files without Wi-Fi." },
+        { front: "localStorage", back: "A browser storage API that saves key-value data locally on the device across offline sessions." },
+        { front: "Homework Gap", back: "The difficulty students without home internet face when completing digital school assignments." }
+      ];
+      cards = [...cards, ...sample];
+      saveCards();
+      switchView('flashcards');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Not an array');
+          const validCards = parsed.filter(item => item && typeof item.front === 'string' && typeof item.back === 'string');
+          if (validCards.length === 0) throw new Error('No valid front/back cards found');
+          
+          cards = [...cards, ...validCards];
+          saveCards();
+          alert(`Successfully imported ${validCards.length} cards.`);
+          switchView('flashcards');
+        } catch (err) {
+          alert('Import failed: Make sure the .json file uses [{"front":"...","back":"..."}].');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function startQuiz() {
+      const box = document.getElementById('quizBox');
+      if (cards.length < 2) {
+        box.innerHTML = `
+          <h3 style="color: var(--primary); margin-top: 0;">Need at least 2 cards for Quiz Mode</h3>
+          <p style="color: var(--text-muted);">Add more cards or load the sample deck so the quiz can generate multiple-choice distractors.</p>
+          <button class="btn btn-primary" onclick="loadSampleDeck()">Load Sample Deck</button>
+        `;
+        return;
+      }
+      quizIndex = 0;
+      quizScore = 0;
+      renderQuizCard();
+    }
+
+    function renderQuizCard() {
+      const box = document.getElementById('quizBox');
+      if (quizIndex >= cards.length) {
+        const pct = Math.round((quizScore / cards.length) * 100);
+        box.innerHTML = `
+          <div style="text-align: center; padding: 16px 0;">
+            <h2 style="margin: 0 0 8px 0; color: var(--primary);">Quiz Complete</h2>
+            <p style="font-size: 1.1rem; color: var(--text-muted); margin-bottom: 24px;">
+              You scored <strong>${quizScore} / ${cards.length}</strong> (${pct}%) in 100% offline mode.
+            </p>
+            <button class="btn btn-primary" onclick="startQuiz()">Practice Again</button>
+            <button class="btn btn-outline" onclick="switchView('flashcards')">Back to Flashcards</button>
+          </div>
+        `;
+        return;
+      }
+
+      const current = cards[quizIndex];
+      const distractors = cards
+        .filter((_, idx) => idx !== quizIndex)
+        .map(c => c.back)
+        .sort(() => 0.5 - Math.random())
+        .slice(0, 3);
+
+      const choices = [current.back, ...distractors].sort(() => 0.5 - Math.random());
+
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; color:var(--primary); font-size:0.85rem; font-weight:700;">
+          <span>QUIZ CARD ${quizIndex + 1} OF ${cards.length}</span>
+          <span>SCORE: ${quizScore}</span>
+        </div>
+        <div class="quiz-prompt">${escapeHTML(current.front)}</div>
+        <div class="quiz-grid">
+          ${choices.map(choice => `
+            <button class="quiz-opt" onclick="checkQuizAnswer(this, ${JSON.stringify(choice) === JSON.stringify(current.back)})">
+              ${escapeHTML(choice)}
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function checkQuizAnswer(btn, isCorrect) {
+      document.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+      if (isCorrect) {
+        btn.classList.add('correct');
+        quizScore++;
+      } else {
+        btn.classList.add('wrong');
+      }
+      setTimeout(() => {
+        quizIndex++;
+        renderQuizCard();
+      }, 850);
+    }
+
+    function escapeHTML(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    updateTelemetry();
+    renderAll();
+  </script>
+</body>
+</html>
